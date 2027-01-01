@@ -12,7 +12,7 @@ Anything the microphone hears while OBS is open goes to people's phones, includi
 
 ## Set up a computer (once)
 
-You need [OBS Studio](https://obsproject.com), [Node.js](https://nodejs.org) 18.3 or newer, and [LocalVocal](https://github.com/royshil/obs-localvocal/releases). On a PC with an NVIDIA card, install the LocalVocal download with `nvidia` in its name, the latest NVIDIA driver, and probably the [CUDA toolkit](https://developer.nvidia.com/cuda-downloads) 12.8 or newer (LocalVocal's own advice). Otherwise use `generic`.
+You need [OBS Studio](https://obsproject.com), [Node.js](https://nodejs.org) 18.3 or newer, and [LocalVocal](https://github.com/royshil/obs-localvocal/releases). On a PC with an NVIDIA card, install the LocalVocal download with `nvidia` in its name and the latest NVIDIA driver. Otherwise use `generic`.
 
 1. Open OBS once, finish its first-time questions, and create your scenes. Then **close OBS**.
 2. Open a terminal in this project's folder and run:
@@ -29,6 +29,14 @@ You need [OBS Studio](https://obsproject.com), [Node.js](https://nodejs.org) 18.
 ```
 node obs/setup.js --scenes "Sermon,Welcome" --gpu auto
 ```
+
+Setup prints which graphics device it chose. `auto` uses NVIDIA's CUDA if LocalVocal finds it, and otherwise the same card through Vulkan, which needs nothing extra.
+
+**To use CUDA** when `node obs/setup.js --list` shows only Vulkan: close OBS, then copy `cudart64_12.dll`, `cublas64_12.dll` and `cublasLt64_12.dll` from `obs-plugins\64bit` to `bin\64bit` in the OBS program folder (usually `C:\Program Files\obs-studio`; Windows asks for an administrator). Open and close OBS once, then run the `--gpu auto` command again. This worked with a portable OBS 33.1.0 and LocalVocal 0.6.2. After updating or reinstalling OBS or LocalVocal, check `--list` again.
+
+### Which speech model
+
+Try `--model small` on a computer with an NVIDIA card, and talk for at least five minutes. If captions fall further and further behind, go back to `--model base`. In one test on a fast card (RTX 4070 Ti, CUDA), Small differed from YouTube's automatic captions by 1.8% of words and Base by 2.7%, and both kept up. A slower card may not.
 
 Setup saves a copy of your scenes first and prints where it is. To undo everything, close OBS and put that copy back under its original name. If you move this project's folder, run setup again.
 
@@ -51,7 +59,7 @@ You can move, resize and restyle the subtitles in OBS. Setup will not change the
 | `node obs/setup.js --list` | Shows the current setup and graphics devices; changes nothing |
 | `--model small` | More accurate than the standard `base` model, but needs a faster computer |
 | `--gpu auto`, `--gpu cpu`, `--gpu 0` | Where speech recognition runs |
-| `--prompt "Yahweh, Habakkuk"` | Names and terms to expect |
+| `--prompt "Yahweh, Habakkuk"` | Names and terms to expect. List only ones likely to be said that day: in a test, a listed name nobody said appeared in the captions |
 | `--audio "Mic 2"` | Which microphone, if OBS has several |
 | `--caption-file PATH` | Where captions are saved; give the web server the same path in `CAPTION_FILE` |
 | `--caption-while-muted` | Keeps captioning a muted microphone |

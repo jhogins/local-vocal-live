@@ -18,10 +18,16 @@ Caption a speaker live with OBS and let people read along on their phones. Capti
 - Captions continue across scene changes; subtitles show only in chosen scenes; no "Crash Detected" question after an abrupt end.
 - The server restarts after being killed.
 
+Also tested on Windows 10 with an RTX 4070 Ti and the NVIDIA build (portable OBS):
+- Base and Small both kept up over 8 minutes of sermon clips. Captions typically appeared within a second of the end of a phrase.
+- Word differences from YouTube's automatic captions: Base 2.7%, Small 1.8%, Small with a vocabulary prompt 1.7% (1,261 words, one speaker).
+- LocalVocal found no CUDA device until three DLLs were copied beside `obs64.exe`; Vulkan worked as shipped. See `obs/README.md`.
+- 20 remote scene switches through obs-websocket while captioning, with no freeze. An earlier test-only script that switched scenes had frozen OBS twice; clicking never did.
+
 ## Not tested yet
 - A live microphone, a real phone, or a full-length service.
-- The NVIDIA build, and which speech model keeps up on the real computer. On a 4-core laptop without an NVIDIA card, both Base and Small fell behind.
-- Switching scenes by Stream Deck or other remote control (obs-websocket). A test-only script that switched scenes froze OBS twice; clicking did not. Check this before relying on it.
+- Which speech model keeps up on the real computer, which has a low-end NVIDIA card. On a 4-core laptop without an NVIDIA card, both Base and Small fell behind.
+- Vulkan's speed and accuracy, and CUDA with an installed (not portable) OBS.
 - Starting at a real sign-in, captions while streaming or recording, and macOS.
 
 ## Design decisions

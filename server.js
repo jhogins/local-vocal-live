@@ -420,7 +420,10 @@ pollSafely().then(() => {
     console.log(`  Caption file: ${CAPTION_FILE}`);
     console.log(`  OBS status:   ${STATUS_FILE} (if absent, offline after ${STALE_SECONDS}s without new captions)`);
     console.log(`  Local:    http://localhost:${port}`);
-    for (const ip of lanAddresses()) console.log(`  Audience: http://${ip}:${port}`);
+    const everywhere = HOST === '0.0.0.0' || HOST === '::';
+    const reachable = lanAddresses().filter((ip) => everywhere || ip === HOST);
+    for (const ip of reachable) console.log(`  Audience: http://${ip}:${port}`);
+    if (!reachable.length) console.log('  Phones cannot connect: no network address is available with the current HOST setting.');
     tellSupervisor({ type: 'listening', port });
     if (process.send) {
       process.on('disconnect', () => process.exit(0));

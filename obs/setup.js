@@ -220,12 +220,15 @@ function chooseGpu(wanted, gpus) {
   if (wanted === 'cpu') return -1;
   if (wanted !== 'auto' && !/^\d+$/.test(wanted)) fail('--gpu must be auto, cpu or a number from --list.');
   if (!gpus) fail('Graphics devices are not known yet. Run this without --gpu, open OBS once, close it, then run it again with --gpu.');
-  const index = wanted === 'auto' ? gpus.findIndex((g) => /^CUDA/.test(g)) : Number(wanted);
+  // The NVIDIA build lists no CUDA device when Windows cannot find its CUDA files,
+  // but the same card still works through Vulkan.
+  const cuda = gpus.findIndex((g) => /^CUDA/.test(g));
+  const index = wanted !== 'auto' ? Number(wanted) : cuda >= 0 ? cuda : gpus.findIndex((g) => /NVIDIA/i.test(g));
   if (gpus[index]) return index;
   const found = gpus.length ? gpus.map((g, i) => `${i}: ${g}`).join('\n  ') : 'none';
   return fail(
     wanted === 'auto'
-      ? `LocalVocal found no NVIDIA (CUDA) device. Check that the NVIDIA version of LocalVocal and the CUDA toolkit are installed.\nFound:\n  ${found}`
+      ? `LocalVocal found no NVIDIA card. Check that the NVIDIA version of LocalVocal and the latest NVIDIA driver are installed.\nFound:\n  ${found}`
       : `No graphics device ${wanted}. Found:\n  ${found}`
   );
 }
