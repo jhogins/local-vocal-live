@@ -20,7 +20,11 @@ const CAPTIONS_INPUT = 'Captions Audio';
 const AUX_KEYS = ['AuxAudioDevice1', 'AuxAudioDevice2', 'AuxAudioDevice3', 'AuxAudioDevice4'];
 const GLOBAL_KEYS = ['DesktopAudioDevice1', 'DesktopAudioDevice2', ...AUX_KEYS];
 const SCRIPT = path.join(__dirname, 'captions-heartbeat.lua').replace(/\\/g, '/');
-const MODELS = { base: 'Whisper Base English (141Mb)', small: 'Whisper Small English (465Mb)' };
+const MODELS = {
+  base: 'Whisper Base English (141Mb)',
+  small: 'Whisper Small English (465Mb)',
+  turbo: 'Whisper Large v3 Turbo (1.62Gb)',
+};
 
 const PLATFORM = {
   win32: {
@@ -45,7 +49,8 @@ const HELP = `Usage: node obs/setup.js [options]      (close OBS first)
   --scenes "A,B"         Scenes that show subtitles. Without this, you are asked.
   --list                 Show the scenes and current caption setup; change nothing.
   --audio "Mic/Aux"      Global audio input to caption, if you have several.
-  --model base|small     Speech model. base is faster, small is more accurate.
+  --model NAME           Speech model: base (lightest), small, or turbo (heaviest,
+                         and the most accurate in our tests).
                          Any other model: its exact name in LocalVocal's list.
   --gpu auto|cpu|NUMBER  Where speech recognition runs. LocalVocal uses the CPU
                          unless told otherwise. auto picks the NVIDIA card. --list
@@ -390,7 +395,7 @@ async function main() {
   if (args.help) return console.log(HELP);
   if (!PLATFORM) fail(`Unsupported system: ${process.platform}`);
   if (args.model && !MODELS[args.model] && !/^Whisper .+/.test(args.model)) {
-    fail('--model must be base, small, or a full LocalVocal model name such as "Whisper Medium English (1.5Gb)".');
+    fail('--model must be base, small, turbo, or a full LocalVocal model name such as "Whisper Medium English (1.5Gb)".');
   }
 
   const configDir = path.resolve(args['config-dir'] || PLATFORM.config());

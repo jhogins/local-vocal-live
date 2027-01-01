@@ -36,7 +36,15 @@ Setup prints which graphics device it chose. `auto` uses NVIDIA's CUDA if LocalV
 
 ### Which speech model
 
-Try `--model small` on a computer with an NVIDIA card, and talk for at least five minutes. If captions fall further and further behind, go back to `--model base`. In one test on a fast card (RTX 4070 Ti, CUDA), Small differed from YouTube's automatic captions by 1.8% of words and Base by 2.7%, and both kept up. A slower card may not.
+On a computer with an NVIDIA card, try `--model turbo` first, then `small`, then `base`. Keep the first one that doesn't fall behind while someone talks for at least five minutes, with streaming on if you stream. Without an NVIDIA card, start with `base`; it may still fall behind on a laptop.
+
+| Model | Download | Extra graphics memory | Words that differed from YouTube's captions |
+|---|---|---|---|
+| `turbo` | 1.6 GB | about 2.3 GB | 3.5% |
+| `small` | 465 MB | about 1.2 GB | 4.3% |
+| `base` | 141 MB | about 0.6 GB | not tested on the same audio |
+
+These are from an RTX 4070 Ti with CUDA, where all three kept up; a slower card may not. Turbo and Small each captioned 40 minutes from five sermons, once. YouTube's captions are made by a machine too, and results change from run to run, so treat small differences as no difference.
 
 Setup saves a copy of your scenes first and prints where it is. To undo everything, close OBS and put that copy back under its original name. If you move this project's folder, run setup again.
 
@@ -57,9 +65,9 @@ You can move, resize and restyle the subtitles in OBS. Setup will not change the
 | Command | What it does |
 |---|---|
 | `node obs/setup.js --list` | Shows the current setup and graphics devices; changes nothing |
-| `--model small` | More accurate than the standard `base` model, but needs a faster computer |
+| `--model turbo`, `--model small` | More accurate than the standard `base` model, but need a faster computer |
 | `--gpu auto`, `--gpu cpu`, `--gpu 0` | Where speech recognition runs |
-| `--prompt "Yahweh, Habakkuk"` | Names and terms to expect. List only ones likely to be said that day: in a test, a listed name nobody said appeared in the captions |
+| `--prompt "Yahweh, Habakkuk"` | Names and terms to expect. Best left out: in tests, general lists did not help with names, and sometimes added words nobody said or got stuck repeating a phrase. `--prompt ""` removes one |
 | `--audio "Mic 2"` | Which microphone, if OBS has several |
 | `--caption-file PATH` | Where captions are saved; give the web server the same path in `CAPTION_FILE` |
 | `--caption-while-muted` | Keeps captioning a muted microphone |
@@ -70,7 +78,7 @@ If you run setup with options, name the scenes too, or it will ask.
 
 - **No captions anywhere:** check the mute button first. Then open **Tools > Scripts** and check that `captions-heartbeat.lua` is listed.
 - **OBS was started in Safe Mode:** captions are off. Close OBS and open it normally.
-- **Captions fall further and further behind:** the computer is too slow for the model. Use `--gpu auto` or `--model base`.
+- **Captions fall further and further behind:** the computer is too slow for the model. Use `--gpu auto`, or a lighter model (`small`, then `base`).
 - **Setup says LocalVocal is already on another source:** remove that LocalVocal filter in OBS. A filter on a microphone inside one scene stops when you leave the scene.
 
 ## How it works

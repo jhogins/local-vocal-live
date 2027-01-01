@@ -20,7 +20,9 @@ Caption a speaker live with OBS and let people read along on their phones. Capti
 
 Also tested on Windows 10 with an RTX 4070 Ti and the NVIDIA build (portable OBS):
 - Base and Small both kept up over 8 minutes of sermon clips. Captions typically appeared within a second of the end of a phrase.
-- Word differences from YouTube's automatic captions: Base 2.7%, Small 1.8%, Small with a vocabulary prompt 1.7% (1,261 words, one speaker).
+- Turbo (Whisper Large v3 Turbo) kept up too, and was the most accurate: 3.5% of words differed from YouTube's automatic captions, against 4.3% for Small (5,962 words from five sermons, one run). Base and Small have only been compared on one sermon, too little to rank them.
+- General lists of names in the prompt did not improve names, and sometimes added false words or repeats. Leave the prompt empty.
+- The same settings give different results from run to run, by up to about 4 points on a 4-minute section.
 - LocalVocal found no CUDA device until three DLLs were copied beside `obs64.exe`; Vulkan worked as shipped. See `obs/README.md`.
 - 20 remote scene switches through obs-websocket while captioning, with no freeze. An earlier test-only script that switched scenes had frozen OBS twice; clicking never did.
 
