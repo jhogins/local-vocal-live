@@ -16,42 +16,63 @@ Everything runs on the captioning computer and the local network. No cloud servi
 
 ## Requirements
 
-- [Node.js](https://nodejs.org) 18 or newer (no npm packages needed)
+- [Node.js](https://nodejs.org) 18.3 or newer (no npm packages needed)
 - OBS Studio with the LocalVocal plugin
 
-## 1. Set up LocalVocal in OBS
+## 1. Set up OBS
 
-1. In OBS, select your microphone / audio input source → **Filters** → **+** → **LocalVocal Transcription**.
-2. Pick a model (e.g. *Whisper Base English* for speed, *Small* for accuracy). It downloads on first use.
-3. Under output options, enable **Save to file**:
-   - Output file: `~/live-captions/captions.txt` (or any path; see `CAPTION_FILE` below)
-   - Format: plain text (`.txt`). SRT also works.
-4. Optional: also send captions to an OBS Text source if you want them on the stream.
-
-## 2. Run the caption server
-
-```bash
-cd ~/live-captions
-npm start
-```
-
-It prints the addresses to share, for example:
+With OBS closed, run this from the project folder and pick the scenes that should show subtitles:
 
 ```
-Audience: http://192.168.1.42:8080
+node obs/setup.js
 ```
 
-Put that URL on a slide, or as a QR code by the door. Audience phones must be on the **same Wi‑Fi** as this computer.
+Captions then run whenever OBS is open, with or without streaming or recording. See [obs/README.md](obs/README.md) for the full steps, NVIDIA graphics cards and troubleshooting.
+
+## 2. Install the caption server
+
+```
+npm run service:install
+```
+
+The server now starts by itself when you sign in, runs in the background, and restarts if it stops. It doesn't need OBS to be open. The installer prints the address to share, such as `http://192.168.1.42:8080`. Put it on a slide, or make a QR code for the door. Phones must be on the **same Wi‑Fi** as this computer.
+
+| Command | What it does |
+|---|---|
+| `npm run service:status` | Shows whether it's running, the address for phones, and firewall problems |
+| `npm run service:uninstall` | Removes it; your caption files stay |
+| `npm start` | Runs the server in this window only, without installing |
+
+- The server runs only while someone is signed in. A computer that restarts unattended needs automatic sign-in.
+- After updating the project, run `npm run service:install` again.
+- The macOS version of the installer has not been tested.
+
+## What phones show
+
+Phones change by themselves; nobody needs to refresh.
+
+| Situation | Page |
+|---|---|
+| OBS is closed | Captioning isn't on; check with the sound table |
+| OBS is open, nobody has spoken yet | Ready, waiting for someone to speak |
+| Someone is speaking | Live captions |
+| A pause, prayer or song | The last captions stay up; they clear after an hour |
+| The server can't be reached | Can't connect; keeps trying |
+
+Captions from earlier services stay in the file but are not shown.
 
 ## Settings
 
-Set as environment variables:
+Set as environment variables for `npm start`. For the installed server, put them under `"env"` in `live-captions/app/config.json` in your home folder, then run `npm run service:install` again.
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `CAPTION_FILE` | `./captions.txt` | File LocalVocal writes to (`.txt` or `.srt`) |
+| `CAPTION_FILE` | `~/live-captions/captions.txt` | File LocalVocal writes to (`.txt` or `.srt`) |
 | `PORT` | `8080` | Web port |
-| `STALE_SECONDS` | `120` | Show "captioning isn't on" after this long with no new captions |
+| `QUIET_SECONDS` | `30` | Treat captions as paused after this long with no speech |
+| `IDLE_RESET_SECONDS` | `3600` | Clear old captions after this long with no speech |
+| `HEARTBEAT_SECONDS` | `10` | Treat OBS as closed after this long without a sign of life |
+| `STALE_SECONDS` | `120` | Only without the OBS script: show "captioning isn't on" after this long with no new captions |
 | `MAX_CHARS` | `4000` | How much recent transcript to send to viewers |
 
 Example:
@@ -69,11 +90,12 @@ CAPTION_FILE="$HOME/Documents/captions.srt" STALE_SECONDS=60 npm start
 ## Endpoints
 
 - `/`: viewer page (static files in `public/`)
-- `/events`: Server-Sent Events stream of `{ live, text, updatedAt }`
+- `/events`: Server-Sent Events stream of `{ live, text, updatedAt, state, obsRunning }`; `state` is `off`, `waiting`, `live` or `quiet`
 - `/status`: current state plus viewer count, as JSON
 
 ## Troubleshooting
 
 - **Page always says captioning is off:** check that LocalVocal's output path matches `CAPTION_FILE`, and that the file's modified time updates while someone talks.
 - **Phones can't load the page:** make sure they're on the same network, and allow incoming connections for `node` if macOS Firewall asks.
-- **Captions show between sessions:** lower `STALE_SECONDS`.
+- **Captions show between sessions:** in OBS, check that `captions-heartbeat.lua` is listed under **Tools > Scripts**.
+- **Page says captioning is off while OBS is open:** make the same check. If you removed the script on purpose, also delete `obs-status.json` from the captions folder.

@@ -1,0 +1,177 @@
+# General church vocabulary, scored separately by compare.js. One term per line.
+# God and titles
+God
+Jesus
+Jesus Christ
+Christ
+Lord
+Father
+Son of God
+Son of Man
+Lamb of God
+Holy Spirit
+Spirit
+Trinity
+Yahweh
+Messiah
+Emmanuel
+Savior
+Redeemer
+Creator
+Word became flesh
+# Doctrine
+gospel
+gospels
+grace
+mercy
+faith
+sin
+sins
+salvation
+redemption
+redemptive
+atonement
+propitiation
+expiation
+justification
+righteousness
+righteous
+sanctification
+glorification
+regeneration
+repentance
+repent
+reconcile
+reconciled
+reconciling
+reconciliation
+incarnation
+incarnate
+resurrection
+ascension
+covenant
+prophecy
+prophecies
+prophet
+prophets
+eschatology
+predestination
+election
+sovereignty
+providence
+omnipotent
+omniscient
+glory
+holy
+eternal
+eternity
+theologian
+# Church life
+advent
+communion
+baptism
+Eucharist
+sanctuary
+sermon
+disciple
+disciples
+apostle
+apostles
+elder
+deacon
+worship
+amen
+alleluia
+benediction
+Sabbath
+Passover
+Pentecost
+# Bible
+Bible
+Scripture
+Old Testament
+New Testament
+Hebrew Bible
+Torah
+Pentateuch
+Genesis
+Exodus
+Leviticus
+Deuteronomy
+First Samuel
+Second Samuel
+First Kings
+Second Kings
+First Chronicles
+Second Chronicles
+Chronicles
+Ezra
+Nehemiah
+Psalm
+Psalms
+Ecclesiastes
+Isaiah
+Jeremiah
+Ezekiel
+Habakkuk
+Zechariah
+Malachi
+Matthew
+Mark
+Luke
+John
+Romans
+First Corinthians
+Second Corinthians
+Galatians
+Ephesians
+Philippians
+Colossians
+First Thessalonians
+Philemon
+Hebrews
+First Peter
+Revelation
+genealogy
+# People and places
+Adam
+Eve
+Abraham
+Isaac
+Jacob
+Moses
+David
+Mary
+Joseph
+Cyrus
+Pharisees
+Sadducees
+Pontius Pilate
+Nebuchadnezzar
+Magi
+Israel
+Judah
+Judea
+Jerusalem
+Bethlehem
+Nazareth
+Galilee
+Gethsemane
+Golgotha
+Calvary
+Persia
+Babylon
+Alexandria
+Pascal
+Augustine
+# Greek and Hebrew often said aloud
+agape
+logos
+koinonia
+kenosis
+shalom
+hesed
+ruach
+Elohim
+Adonai
+Shema

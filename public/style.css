@@ -45,7 +45,9 @@ body { display: flex; flex-direction: column; }
 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
 .status.live .dot { background: var(--live); box-shadow: 0 0 0 0 var(--live); animation: pulse 2s infinite; }
 .status.live { color: var(--fg); }
-.status.off .dot { background: var(--off); }
+.status.quiet { color: var(--fg); }
+.status.quiet .dot, .status.waiting .dot { background: var(--live); }
+.status.off .dot, .status.unreachable .dot { background: var(--off); }
 
 @keyframes pulse {
   0% { box-shadow: 0 0 0 0 rgba(52, 208, 88, .6); }
@@ -79,7 +81,7 @@ body { display: flex; flex-direction: column; }
 .captions p { margin: 0 0 .6em; color: var(--muted); }
 .captions p:last-child { color: var(--fg); }
 
-.offline {
+.message {
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -89,7 +91,7 @@ body { display: flex; flex-direction: column; }
   padding: 32px 24px;
 }
 
-.offline-icon {
+.message-icon {
   font-weight: 800;
   font-size: 28px;
   letter-spacing: 1px;
@@ -100,9 +102,12 @@ body { display: flex; flex-direction: column; }
   margin-bottom: 24px;
 }
 
-.offline h1 { font-size: 26px; margin: 0 0 12px; }
-.offline p { font-size: 20px; margin: 0 0 8px; max-width: 28em; }
-.offline .hint { font-size: 15px; color: var(--muted); margin-top: 16px; }
+.message[data-state="waiting"] .message-icon { border-color: var(--live); color: var(--live); }
+.message[data-state="connecting"] .message-icon { border-color: var(--muted); color: var(--muted); }
+
+.message h1 { font-size: 26px; margin: 0 0 12px; }
+.message p { font-size: 20px; margin: 0 0 8px; max-width: 28em; }
+.message .hint { font-size: 15px; color: var(--muted); margin-top: 16px; }
 
 .jump {
   position: fixed;

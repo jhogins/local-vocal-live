@@ -2,3 +2,7 @@ captions.txt
 captions.srt
 node_modules/
 .DS_Store
+obs-status.json
+.caption-session.json
+.caption-session.json.tmp
+logs/

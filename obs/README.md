@@ -1,0 +1,80 @@
+# Captions in OBS
+
+Once set up, captions run the whole time OBS is open. You do not need to stream or record. Subtitles appear only in the scenes you choose; people's phones get the captions in every scene.
+
+## Before the service
+
+1. Open OBS.
+2. Check that the microphone is not muted in OBS. **A muted microphone means no captions.**
+3. Say a few words in a scene that shows subtitles. They should appear within a few seconds.
+
+Anything the microphone hears while OBS is open goes to people's phones, including conversations before and after the service. Mute the microphone in OBS when that should not happen.
+
+## Set up a computer (once)
+
+You need [OBS Studio](https://obsproject.com), [Node.js](https://nodejs.org) 18.3 or newer, and [LocalVocal](https://github.com/royshil/obs-localvocal/releases). On a PC with an NVIDIA card, install the LocalVocal download with `nvidia` in its name, the latest NVIDIA driver, and probably the [CUDA toolkit](https://developer.nvidia.com/cuda-downloads) 12.8 or newer (LocalVocal's own advice). Otherwise use `generic`.
+
+1. Open OBS once, finish its first-time questions, and create your scenes. Then **close OBS**.
+2. Open a terminal in this project's folder and run:
+
+   ```
+   node obs/setup.js
+   ```
+
+3. Type the numbers of the scenes that should show subtitles.
+4. Open OBS. The first time, LocalVocal downloads its speech model, which needs internet.
+
+**With an NVIDIA card**, there is one more step, because LocalVocal uses the processor unless told otherwise. After step 4, close OBS and run this, with your own scene names:
+
+```
+node obs/setup.js --scenes "Sermon,Welcome" --gpu auto
+```
+
+Setup saves a copy of your scenes first and prints where it is. To undo everything, close OBS and put that copy back under its original name. If you move this project's folder, run setup again.
+
+Setup works on the scene collection OBS used last. If you use several, run it for each one with `--collection "Name"`.
+
+## Choose which scenes show subtitles
+
+- **Hide them in one scene:** select the scene and click the eye next to **LocalVocal Subtitles**.
+- **Add them to a scene:** under Sources click **+**, **Text (GDI+)**, **Add Existing**, **LocalVocal Subtitles**.
+- **Choose again from a list:** close OBS and run `node obs/setup.js`.
+
+Keep LocalVocal Subtitles in at least one scene, hidden if you like. If it is in none, LocalVocal puts it back in whichever scene is open.
+
+You can move, resize and restyle the subtitles in OBS. Setup will not change them back.
+
+## Other options
+
+| Command | What it does |
+|---|---|
+| `node obs/setup.js --list` | Shows the current setup and graphics devices; changes nothing |
+| `--model small` | More accurate than the standard `base` model, but needs a faster computer |
+| `--gpu auto`, `--gpu cpu`, `--gpu 0` | Where speech recognition runs |
+| `--prompt "Yahweh, Habakkuk"` | Names and terms to expect |
+| `--audio "Mic 2"` | Which microphone, if OBS has several |
+| `--caption-file PATH` | Where captions are saved; give the web server the same path in `CAPTION_FILE` |
+| `--caption-while-muted` | Keeps captioning a muted microphone |
+
+If you run setup with options, name the scenes too, or it will ask.
+
+## If something is wrong
+
+- **No captions anywhere:** check the mute button first. Then open **Tools > Scripts** and check that `captions-heartbeat.lua` is listed.
+- **OBS was started in Safe Mode:** captions are off. Close OBS and open it normally.
+- **Captions fall further and further behind:** the computer is too slow for the model. Use `--gpu auto` or `--model base`.
+- **Setup says LocalVocal is already on another source:** remove that LocalVocal filter in OBS. A filter on a microphone inside one scene stops when you leave the scene.
+
+## How it works
+
+- LocalVocal is a filter on a *global* audio device. Global devices are active in every scene; LocalVocal stops when its input is not on air. If OBS has no global microphone, setup adds **Captions Audio**, which feeds only the captions and is not heard in the stream or recording.
+- LocalVocal adds each finished sentence to the end of `live-captions/captions.txt` in your home folder and never empties the file. You can delete it while OBS is closed.
+- `captions-heartbeat.lua` writes `obs-status.json` next to it every 2 seconds, so the web server knows OBS is open and where this session's captions begin.
+
+### After a crash or power cut
+
+OBS normally stops at a "Crash Detected" question the next time it starts, and captions would wait until somebody answered. The script prevents that by deleting the marker file OBS checks (`run_*` in OBS's `.sentinel` folder).
+
+The trade-off is that OBS no longer offers Safe Mode after a crash. If OBS will not start properly, start it with `--safe-mode`. Error messages shown when OBS really crashes are not affected.
+
+The question can still appear if OBS crashes before its scripts load, or while using a scene collection without captions. Choose **Run in Normal Mode**.

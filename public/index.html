@@ -21,12 +21,16 @@
 
   <main id="captions" class="captions" aria-live="polite" hidden></main>
 
-  <section id="offline" class="offline" hidden>
-    <div class="offline-icon" aria-hidden="true">CC</div>
-    <h1>Live captioning isn’t on right now</h1>
-    <p>Please check with the <strong>sound table</strong> to start captioning.</p>
-    <p class="hint">This page will update automatically as soon as captions begin.</p>
+  <section id="message" class="message" hidden>
+    <div class="message-icon" aria-hidden="true">CC</div>
+    <h1 id="message-title"></h1>
+    <p id="message-body"></p>
+    <p id="message-hint" class="hint"></p>
   </section>
+
+  <noscript>
+    <section class="message"><p>Live captions need JavaScript. Please turn it on in your browser settings and reload this page.</p></section>
+  </noscript>
 
   <button type="button" id="jump" class="jump" hidden>↓ Jump to live</button>
 
