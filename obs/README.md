@@ -60,6 +60,23 @@ Keep LocalVocal Subtitles in at least one scene, hidden if you like. If it is in
 
 You can move, resize and restyle the subtitles in OBS. Setup will not change them back.
 
+## Captions on a projector, but not in the stream
+
+A projector can show captions that the stream and recording do not get. It shows a separate scene, **Live View**: the Program picture with the captions on top. Set it up once:
+
+1. Turn on **Main Output** in **Tools > NDI Output settings** (needs the OBS NDI plugin, DistroAV).
+2. Add a scene named `Live View`. In it, add an **NDI Source** showing this computer's OBS output, with its audio off. Above that, add the existing **LocalVocal Subtitles**.
+3. Hide **LocalVocal Subtitles** in your other scenes.
+4. In **Tools > Scripts** click **+** and add `obs/live-view-captions.lua`.
+
+The script's panel in **Tools > Scripts** then has:
+
+- **Display** and **Open Live View**: opens the projector, or brings it back. It replaces any projector already on that display.
+- **Show captions in Live View**: turns the projector's captions on or off.
+- **Hide captions while these scenes are live**: for example, worship scenes that show lyrics. The change comes when the transition ends.
+
+Never put Live View itself on Program: it would show itself, and the captions would be in the stream. If you run setup again, choose only Live View when it asks about scenes.
+
 ## Other options
 
 | Command | What it does |

@@ -4,7 +4,7 @@
 Caption a speaker live with OBS and let people read along on their phones. Captions run whenever OBS is open, subtitles show only in chosen scenes, and phones explain what's happening when captions are off.
 
 ## Parts
-- `obs/`: `setup.js` installs LocalVocal if it is missing (`localvocal.js`, Windows only, one pinned version with checksums), checks graphics memory, and adds LocalVocal to a global audio input and the subtitles to chosen scenes. `captions-heartbeat.lua` tells the server when OBS is open and prevents the "Crash Detected" question.
+- `obs/`: `setup.js` installs LocalVocal if it is missing (`localvocal.js`, Windows only, one pinned version with checksums), checks graphics memory, and adds LocalVocal to a global audio input and the subtitles to chosen scenes. `captions-heartbeat.lua` tells the server when OBS is open and prevents the "Crash Detected" question. `live-view-captions.lua` is optional and added by hand: a panel for a captioned projector scene, which hides its captions while chosen scenes are live.
 - `server.js`, `public/`: the caption server and phone page. Node, no dependencies.
 - `service/`: starts the server at sign-in (Windows Scheduled Task; macOS launchd, untested).
 - `test/`: run `npm test`. `test/sermon/` also has the tool that compares LocalVocal's output with other captions.
@@ -30,7 +30,10 @@ On the real computer (Windows 10, i5-4460, GTX 960 with 2 GB, OBS 32.0.1, LocalV
 - Base through Vulkan kept up in tests of about a minute. On the processor it also kept up, but the computer was at full load. CUDA was not offered.
 - `--pace`: cutting at pauses was the most accurate on one 50-second passage, but a long sentence came up 8 s late. Cutting every 3 s capped the delay and misheard a few words at the cuts.
 
+- Live View: captions on the projector and not on Program; captions hidden for two chosen scenes and shown again after; the panel's button reopened a closed projector and did not add a second one.
+
 ## Not tested yet
+- Live View during a real stream or recording, and how far its picture lags Program.
 - A live microphone, a real phone, or a full-length service.
 - Base on the real computer for a full service or while streaming, and Small there at all. On a 4-core laptop without an NVIDIA card, both Base and Small fell behind.
 - Vulkan's accuracy, and CUDA with an installed (not portable) OBS.
