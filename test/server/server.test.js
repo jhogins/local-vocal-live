@@ -2,7 +2,9 @@
 
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const http = require('node:http');
 const net = require('node:net');
+const path = require('node:path');
 const { test } = require('node:test');
 const { now, phone, request, setup, sleep, until } = require('./helpers');
 
@@ -316,6 +318,59 @@ test('malformed requests get an error and the server keeps running', async (t) =
   assert.equal((await request(server.port, '/app.js?v=1')).status, 200);
   await until(async () => (await server.status()).viewers === 0, 'the dropped phone to be forgotten');
   assert.equal(server.child.exitCode, null);
+});
+
+function control(port, { method = 'POST', body = '{"show":false}', headers = {}, path: where = '/live-view' } = {}) {
+  return new Promise((resolve, reject) => {
+    const type = method === 'POST' ? { 'Content-Type': 'application/json' } : {};
+    const req = http.request({ host: '127.0.0.1', port, path: where, method, agent: false, headers: { ...type, ...headers } }, (res) => {
+      let text = '';
+      res.on('data', (chunk) => (text += chunk));
+      res.on('end', () => resolve({ status: res.statusCode, body: text }));
+    });
+    req.on('error', reject);
+    req.end(method === 'POST' ? body : undefined);
+  });
+}
+
+test('the button in OBS passes its request on, only while OBS is there', async (t) => {
+  const c = setup(t);
+  const server = await c.start();
+  const request = path.join(c.dir, 'live-view-request.json');
+  const report = (updatedAt) => fs.writeFileSync(path.join(c.dir, 'live-view.json'), JSON.stringify({ show: true, visible: false, updatedAt }));
+  const state = async () => JSON.parse((await control(server.port, { method: 'GET' })).body);
+
+  assert.deepEqual(await state(), { connected: false });
+  assert.equal((await control(server.port)).status, 409);
+  report(now() - 60);
+  assert.deepEqual(await state(), { connected: false });
+  assert.equal((await control(server.port)).status, 409);
+  assert.equal(fs.existsSync(request), false);
+
+  report(now());
+  assert.deepEqual(await state(), { connected: true, show: true, visible: false });
+  assert.equal((await control(server.port)).status, 202);
+  assert.deepEqual(JSON.parse(fs.readFileSync(request, 'utf8')), { show: false });
+});
+
+test('other websites and names cannot use the button in OBS', async (t) => {
+  const c = setup(t);
+  const server = await c.start();
+  fs.writeFileSync(path.join(c.dir, 'live-view.json'), JSON.stringify({ show: true, visible: true, updatedAt: now() }));
+  const refused = [
+    [{ headers: { Origin: 'https://example.com' } }, 403],
+    [{ headers: { 'Content-Type': 'text/plain' } }, 403],
+    [{ headers: { Host: 'example.com' } }, 403],
+    [{ method: 'GET', headers: { Host: 'example.com' } }, 403],
+    [{ method: 'GET', path: '/control.html', headers: { Host: '192.168.1.5:8080' } }, 403],
+    [{ body: '{"show":"no"}' }, 400],
+    [{ body: 'null' }, 400],
+    [{ body: 'x'.repeat(2000) }, 413],
+  ];
+  for (const [options, status] of refused) assert.equal((await control(server.port, options)).status, status, JSON.stringify(options).slice(0, 80));
+  assert.equal(fs.existsSync(path.join(c.dir, 'live-view-request.json')), false);
+  assert.equal((await control(server.port, { headers: { Origin: `http://127.0.0.1:${server.port}` } })).status, 202);
+  assert.equal((await control(server.port, { method: 'GET', path: '/control.html' })).status, 200);
 });
 
 test('a port that is taken gives a clear message', async (t) => {

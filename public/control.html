@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Captions</title>
+<!-- A dock for OBS (Docks > Custom Browser Docks). Only works on the captioning computer. -->
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 4px; background: #272a33; color: #fefefe; font: 13px "Open Sans", "Segoe UI", sans-serif; }
+  button { width: 100%; min-height: 32px; padding: 4px; border: 1px solid transparent; border-radius: 4px; background: #3c404d; color: inherit; font: inherit; cursor: pointer; }
+  button:hover:enabled { border-color: #718ce4; }
+  button:focus-visible { outline: 2px solid #fefefe; outline-offset: -3px; }
+  button[aria-pressed="true"] { background: #284cb8; }
+  button:disabled { cursor: default; opacity: .6; }
+  p { margin: 4px 2px 0; font-size: 12px; text-align: center; color: #c5c8d0; }
+</style>
+<button id="toggle" type="button" aria-pressed="false" disabled>Captions</button>
+<p id="note" role="status"></p>
+<script>
+  const button = document.getElementById('toggle');
+  const note = document.getElementById('note');
+  let wanted = null; // what was just asked for, until OBS confirms it
+  let askedAt = 0;
+  let failed = false;
+
+  function draw(state) {
+    if (wanted !== null && state && state.show === wanted) { wanted = null; failed = false; }
+    if (wanted !== null && Date.now() - askedAt > 4000) { wanted = null; failed = true; }
+    const busy = wanted !== null;
+    const on = Boolean(state && state.show);
+    button.disabled = !state || busy;
+    button.setAttribute('aria-pressed', on);
+    button.textContent = !state ? 'Captions' : on ? 'Captions: On' : 'Captions: Off';
+    note.textContent = !state ? 'Not connected' : busy ? 'Switching…' : failed ? 'That did not work. Try again.'
+      : on && !state.visible ? 'Hidden for this scene' : '';
+  }
+
+  async function refresh() {
+    let state = null;
+    try {
+      const res = await fetch('/live-view', { cache: 'no-store', signal: AbortSignal.timeout(3000) });
+      if (res.ok) state = await res.json();
+    } catch { /* the server is restarting */ }
+    draw(state && state.connected ? state : null);
+  }
+
+  button.addEventListener('click', async () => {
+    failed = false;
+    wanted = button.getAttribute('aria-pressed') !== 'true';
+    askedAt = Date.now();
+    button.disabled = true;
+    try {
+      const res = await fetch('/live-view', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ show: wanted }),
+      });
+      if (!res.ok) throw new Error(res.status);
+    } catch {
+      wanted = null;
+      failed = true;
+    }
+    refresh();
+  });
+
+  (function loop() { refresh().then(() => setTimeout(loop, wanted === null ? 1000 : 200)); })();
+</script>
+</html>

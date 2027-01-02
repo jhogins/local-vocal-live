@@ -75,6 +75,15 @@ The script's panel in **Tools > Scripts** then has:
 - **Show captions in Live View**: turns the projector's captions on or off.
 - **Hide captions while these scenes are live**: for example, worship scenes that show lyrics. The change comes when the transition ends.
 
+### An on/off button in the main window
+
+With the caption server installed, a **Captions** button can sit under **Start Streaming** and **Start Recording**. It switches the captions in Live View only; phones keep theirs.
+
+1. In OBS choose **Docks > Custom Browser Docks**, and add `Captions` with the address `http://localhost:8080/control.html`.
+2. Drag the new panel below **Controls**.
+
+It works only on the captioning computer. **Hidden for this scene** means captions are on, but the live scene hides them. **Not connected** means the script or the caption server is not running, or their caption folders differ (**Folder of the caption file** in the script's panel).
+
 Never put Live View itself on Program: it would show itself, and the captions would be in the stream. If you run setup again, choose only Live View when it asks about scenes.
 
 ## Other options

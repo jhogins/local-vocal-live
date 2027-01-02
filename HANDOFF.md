@@ -11,6 +11,7 @@ Caption a speaker live with OBS and let people read along on their phones. Capti
 
 ## Shared files, in `~/live-captions`
 - `captions.txt`: LocalVocal adds one finished sentence per line and never clears it.
+- `live-view.json`, `live-view-request.json`: how the button docked in OBS (`/control.html`, this computer only) and `live-view-captions.lua` talk through the server.
 - `obs-status.json`: `{running, updatedAt, startedAt, captionStartBytes}`, every 2 s while OBS is open. Older than 10 s means OBS is closed. `captionStartBytes` marks where this session's text begins.
 
 ## Tested (Windows 11, OBS 33.1.0, LocalVocal 0.6.2 CPU build, portable OBS)

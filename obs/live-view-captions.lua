@@ -4,16 +4,23 @@
 -- In OBS, under Tools > Scripts: choose the scenes that hide the captions while they
 -- are live (such as worship with song lyrics), or open Live View on a display again.
 --
+-- The server's /control.html page, docked in OBS, turns the captions on and off too. They
+-- talk through two files beside the caption file: this script writes live-view.json every
+-- 2 seconds, and carries out and deletes live-view-request.json.
+--
 -- Captions are only switched when the answer changes, so captions hidden by hand stay
 -- hidden until the next change to or from one of the chosen scenes.
 
 local obs = obslua
 
 local DISPLAYS = 8
+local CHECK_MS = 250
+local REPORT_EVERY = 8 -- checks
 local HIDE = "hide:" -- one setting per scene: HIDE .. scene name
 
 local settings_now = nil
 local last_shown = nil -- nil = not applied yet
+local checks = 0
 
 local function text(name) return obs.obs_data_get_string(settings_now, name) end
 
@@ -48,6 +55,50 @@ local function apply()
     obs.script_log(obs.LOG_INFO, (show and "Showing" or "Hiding") .. " captions for '" .. program .. "'")
   end
   obs.obs_scene_release(scene)
+end
+
+-- What is really on, including captions hidden by hand with the eye.
+local function captions_visible()
+  local scene = obs.obs_get_scene_by_name(text("live_view"))
+  if not scene then return nil end
+  local item = obs.obs_scene_find_source(scene, text("captions"))
+  local visible = nil
+  if item then visible = obs.obs_sceneitem_visible(item) end
+  obs.obs_scene_release(scene)
+  return visible
+end
+
+local function shared_file(name)
+  return (text("folder"):gsub("\\", "/"):gsub("/+$", "")) .. "/" .. name
+end
+
+local function report()
+  local visible = captions_visible()
+  local data = obs.obs_data_create()
+  obs.obs_data_set_bool(data, "show", obs.obs_data_get_bool(settings_now, "show"))
+  obs.obs_data_set_bool(data, "visible", visible == true)
+  -- 0 is never fresh: with no Live View in this scene collection there is nothing to switch.
+  obs.obs_data_set_int(data, "updatedAt", visible == nil and 0 or os.time())
+  obs.obs_data_save_json_safe(data, shared_file("live-view.json"), "tmp", "")
+  obs.obs_data_release(data)
+end
+
+local function check()
+  if not settings_now then return end
+  checks = checks + 1
+  local request = shared_file("live-view-request.json")
+  if obs.os_file_exists(request) then
+    local data = obs.obs_data_create_from_json_file(request)
+    obs.os_unlink(request)
+    if data then
+      obs.obs_data_set_bool(settings_now, "show", obs.obs_data_get_bool(data, "show"))
+      obs.obs_data_release(data)
+      last_shown = nil -- also undoes captions hidden by hand
+      apply()
+      checks = 0
+    end
+  end
+  if checks % REPORT_EVERY == 0 then report() end
 end
 
 -- Replaces whatever projector is on that display, so copies do not pile up.
@@ -108,12 +159,15 @@ function script_properties()
 
   obs.obs_properties_add_text(props, "live_view", "Live View scene", obs.OBS_TEXT_DEFAULT)
   obs.obs_properties_add_text(props, "captions", "Captions source", obs.OBS_TEXT_DEFAULT)
+  obs.obs_properties_add_text(props, "folder", "Folder of the caption file", obs.OBS_TEXT_DEFAULT)
   return props
 end
 
 function script_defaults(settings)
   obs.obs_data_set_default_string(settings, "live_view", "Live View")
   obs.obs_data_set_default_string(settings, "captions", "LocalVocal Subtitles")
+  obs.obs_data_set_default_string(settings, "folder",
+    (os.getenv("USERPROFILE") or os.getenv("HOME") or "."):gsub("\\", "/") .. "/live-captions")
   obs.obs_data_set_default_bool(settings, "show", true)
   obs.obs_data_set_default_int(settings, "display", 1)
 end
@@ -122,8 +176,12 @@ function script_update(settings)
   settings_now = settings
   last_shown = nil
   apply()
+  checks = -1 -- report at the next check
 end
 
-function script_load()
+function script_load(settings)
+  settings_now = settings
+  obs.os_unlink(shared_file("live-view-request.json")) -- left over from an earlier session
   obs.obs_frontend_add_event_callback(on_event)
+  obs.timer_add(check, CHECK_MS)
 end

@@ -22,6 +22,9 @@ function defaultCaptionFile() {
 const CAPTION_FILE = path.resolve(process.env.CAPTION_FILE || defaultCaptionFile());
 const STATUS_FILE = path.join(path.dirname(CAPTION_FILE), 'obs-status.json');
 const SESSION_FILE = path.join(path.dirname(CAPTION_FILE), '.caption-session.json');
+// Shared with obs/live-view-captions.lua: what it reports, and what the dock asks of it.
+const LIVE_VIEW_FILE = path.join(path.dirname(CAPTION_FILE), 'live-view.json');
+const LIVE_VIEW_REQUEST_FILE = path.join(path.dirname(CAPTION_FILE), 'live-view-request.json');
 const PORT = num('PORT', 8080);
 const HOST = process.env.HOST || '0.0.0.0';
 const STALE_SECONDS = num('STALE_SECONDS', 120); // only used when OBS writes no heartbeat
@@ -342,6 +345,51 @@ function reply(res, code, text) {
   res.writeHead(code, { 'Content-Type': 'text/plain; charset=utf-8' }).end(text);
 }
 
+// The on/off button docked in OBS. Phones on the network must not reach it, nor may
+// another website open on this computer: so only this computer, by a local name
+// (which stops a foreign name pointed here), and only JSON from our own page.
+function isLocal(req) {
+  const from = req.socket.remoteAddress;
+  return ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(from) && /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(req.headers.host || '');
+}
+
+async function readLiveView() {
+  try {
+    const { show, visible, updatedAt } = JSON.parse(await fs.promises.readFile(LIVE_VIEW_FILE, 'utf8'));
+    if (typeof show === 'boolean' && isFresh({ updatedAt })) return { connected: true, show, visible: Boolean(visible) };
+  } catch {
+    // Not written yet, or being replaced.
+  }
+  return { connected: false };
+}
+
+async function liveView(req, res) {
+  if (req.method !== 'POST') {
+    const state = JSON.stringify(await readLiveView());
+    return res.writeHead(200, { 'Content-Type': MIME['.json'], 'Cache-Control': 'no-store' }).end(state);
+  }
+  const { origin } = req.headers;
+  if ((origin && origin !== `http://${req.headers.host}`) || !/^application\/json\b/i.test(req.headers['content-type'] || '')) {
+    return reply(res, 403, 'Not allowed');
+  }
+  let body = '';
+  for await (const chunk of req) {
+    body += chunk;
+    if (body.length > 1000) return reply(res, 413, 'Too long');
+  }
+  let show;
+  try {
+    ({ show } = JSON.parse(body));
+  } catch {
+    // Answered below.
+  }
+  if (typeof show !== 'boolean') return reply(res, 400, 'Bad request');
+  if (!(await readLiveView()).connected) return reply(res, 409, 'OBS is not connected');
+  await fs.promises.writeFile(`${LIVE_VIEW_REQUEST_FILE}.tmp`, JSON.stringify({ show }));
+  await fs.promises.rename(`${LIVE_VIEW_REQUEST_FILE}.tmp`, LIVE_VIEW_REQUEST_FILE);
+  reply(res, 202, 'Asked OBS');
+}
+
 function handle(req, res) {
   res.on('error', () => {});
   let pathname;
@@ -349,6 +397,12 @@ function handle(req, res) {
     pathname = decodeURIComponent(new URL(req.url, 'http://x').pathname);
   } catch {
     return reply(res, 400, 'Bad request');
+  }
+  if (pathname === '/live-view' || pathname === '/control.html') {
+    if (!isLocal(req)) return reply(res, 403, 'Only available on the captioning computer');
+    if (pathname === '/live-view' && ['GET', 'POST'].includes(req.method)) {
+      return liveView(req, res).catch(() => (res.headersSent ? res.destroy() : reply(res, 500, 'Could not reach OBS')));
+    }
   }
   if (req.method !== 'GET' && req.method !== 'HEAD') return reply(res, 405, 'Method not allowed');
 
