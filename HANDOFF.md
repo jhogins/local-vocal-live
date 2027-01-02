@@ -4,7 +4,7 @@
 Caption a speaker live with OBS and let people read along on their phones. Captions run whenever OBS is open, subtitles show only in chosen scenes, and phones explain what's happening when captions are off.
 
 ## Parts
-- `obs/`: `setup.js` adds LocalVocal to a global audio input and the subtitles to chosen scenes. `captions-heartbeat.lua` tells the server when OBS is open and prevents the "Crash Detected" question.
+- `obs/`: `setup.js` installs LocalVocal if it is missing (`localvocal.js`, Windows only, one pinned version with checksums), checks graphics memory, and adds LocalVocal to a global audio input and the subtitles to chosen scenes. `captions-heartbeat.lua` tells the server when OBS is open and prevents the "Crash Detected" question.
 - `server.js`, `public/`: the caption server and phone page. Node, no dependencies.
 - `service/`: starts the server at sign-in (Windows Scheduled Task; macOS launchd, untested).
 - `test/`: run `npm test`. `test/sermon/` also has the tool that compares LocalVocal's output with other captions.
@@ -26,10 +26,14 @@ Also tested on Windows 10 with an RTX 4070 Ti and the NVIDIA build (portable OBS
 - LocalVocal found no CUDA device until three DLLs were copied beside `obs64.exe`; Vulkan worked as shipped. See `obs/README.md`.
 - 20 remote scene switches through obs-websocket while captioning, with no freeze. An earlier test-only script that switched scenes had frozen OBS twice; clicking never did.
 
+On the real computer (Windows 10, i5-4460, GTX 960 with 2 GB, OBS 32.0.1, LocalVocal 0.6.2 NVIDIA build installed by setup):
+- Base through Vulkan kept up in tests of about a minute. On the processor it also kept up, but the computer was at full load. CUDA was not offered.
+- `--pace`: cutting at pauses was the most accurate on one 50-second passage, but a long sentence came up 8 s late. Cutting every 3 s capped the delay and misheard a few words at the cuts.
+
 ## Not tested yet
 - A live microphone, a real phone, or a full-length service.
-- Which speech model keeps up on the real computer, which has a low-end NVIDIA card. On a 4-core laptop without an NVIDIA card, both Base and Small fell behind.
-- Vulkan's speed and accuracy, and CUDA with an installed (not portable) OBS.
+- Base on the real computer for a full service or while streaming, and Small there at all. On a 4-core laptop without an NVIDIA card, both Base and Small fell behind.
+- Vulkan's accuracy, and CUDA with an installed (not portable) OBS.
 - Starting at a real sign-in, captions while streaming or recording, and macOS.
 
 ## Design decisions

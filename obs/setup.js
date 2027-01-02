@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 
-// Adds live captions to an existing OBS scene collection. See obs/README.md.
+// Installs LocalVocal if needed and adds live captions to an existing OBS scene collection. See obs/README.md.
 // Safe to run again: it updates what it added and leaves everything else alone.
 
 const { execFileSync } = require('child_process');
@@ -11,6 +11,7 @@ const os = require('os');
 const path = require('path');
 const readline = require('readline/promises');
 const { parseArgs } = require('util');
+const localvocal = require('./localvocal');
 
 const FILTER_ID = 'transcription_filter_audio_filter';
 // LocalVocal adds its own source with exactly this name to the current scene
@@ -25,6 +26,26 @@ const MODELS = {
   small: 'Whisper Small English (465Mb)',
   turbo: 'Whisper Large v3 Turbo (1.62Gb)',
 };
+
+// How LocalVocal splits speech and shows it (vad_mode: 0 = at pauses, 1 = by length).
+// Its defaults, `fast`, show a guess about every second while a sentence is still being
+// spoken. Waiting for pauses instead has no time limit: long sentences came up to 8 s
+// late and were replaced at once. `steady` cuts every 3 s and rolls two lines of words.
+const PACES = {
+  steady: {
+    partial_group: false,
+    vad_mode: 1,
+    segment_duration: 3000,
+    max_sub_duration: 5000,
+    buffered_output: true,
+    buffer_output_type: 0, // whole words
+    buffer_num_lines: 2,
+    buffer_num_chars_per_line: 8, // words, with this output type
+  },
+  fast: { partial_group: true, vad_mode: 0, segment_duration: 7000, max_sub_duration: 3000, buffered_output: false },
+};
+// In silence the speech model writes notes such as [BLANK_AUDIO] or (music playing).
+const HIDE_NOTES = JSON.stringify([{ key: '\\[[^\\]]*\\]|\\([^)]*\\)', value: '' }]);
 
 const PLATFORM = {
   win32: {
@@ -52,13 +73,20 @@ const HELP = `Usage: node obs/setup.js [options]      (close OBS first)
   --model NAME           Speech model: base (lightest), small, or turbo (heaviest,
                          and the most accurate in our tests).
                          Any other model: its exact name in LocalVocal's list.
-  --gpu auto|cpu|NUMBER  Where speech recognition runs. LocalVocal uses the CPU
-                         unless told otherwise. auto picks the NVIDIA card. --list
-                         shows the numbers, once OBS has been opened with captions.
+  --pace steady|fast     steady adds words every 3 seconds and keeps two lines
+                         on screen. fast shows guesses while someone is speaking
+                         and then corrects them. Default: steady, unless these
+                         settings were already changed in OBS.
+  --gpu auto|cpu|NUMBER  Where speech recognition runs. Default: the NVIDIA card if
+                         the model fits, once OBS has been opened with captions
+                         (before that the CPU). --list shows the numbers.
   --prompt "TEXT"        Names and terms to expect, such as "Yahweh, Habakkuk".
   --caption-file PATH    Default: live-captions/captions.txt in your home folder.
   --collection NAME      Scene collection. Default: the one OBS used last.
   --caption-while-muted  Keep captioning while the input is muted in OBS.
+  --install yes|no       Install LocalVocal if it is missing, without asking (yes),
+                         or leave it alone (no). Windows only.
+  --obs-dir PATH         OBS program folder, if it is not in the usual place.
   --config-dir PATH      OBS settings folder, if it is not in the usual place.
 `;
 
@@ -202,6 +230,10 @@ function addFilter(source, opts) {
     subtitle_sources: CAPTION_SOURCE,
   });
   if (opts.model) filter.settings.whisper_model_path = MODELS[opts.model] || opts.model;
+  // A filter with none of these settings was never adjusted, so it gets the default too.
+  const pace = opts.pace || (Object.keys(PACES.steady).some((k) => k in filter.settings) ? null : 'steady');
+  if (pace) Object.assign(filter.settings, PACES[pace]);
+  if (['', '[]'].includes(filter.settings.filter_words_replace ?? '')) filter.settings.filter_words_replace = HIDE_NOTES;
   if (opts.gpu !== undefined) filter.settings.backend_device = opts.gpu;
   if (opts.prompt !== undefined) filter.settings.initial_prompt = opts.prompt;
   if (opts.whileMuted) filter.settings.process_while_muted = true;
@@ -329,6 +361,43 @@ function addScript(data, captionFile) {
   ];
 }
 
+// Installs LocalVocal when OBS does not have it: without the plugin, OBS silently
+// ignores the caption filter.
+async function ensureLocalVocal(obsDir, cards, choice) {
+  if (process.platform !== 'win32') {
+    console.log(`LocalVocal is not installed automatically on this system. If OBS does not have it: ${localvocal.RELEASES}`);
+    return;
+  }
+  if (choice === 'no') return;
+  if (!obsDir) fail('Could not find the OBS program folder. Give it with --obs-dir, or use --install no to skip the LocalVocal check.');
+  if (localvocal.isInstalled(obsDir)) return;
+
+  const build = localvocal.buildFor(cards);
+  const byHand = `To install it yourself: ${localvocal.RELEASES}/tag/${localvocal.VERSION} (${build.file})`;
+  console.log(`\nLocalVocal is not installed in ${obsDir}. Captions cannot work without it.`);
+  console.log(`Setup can install version ${localvocal.VERSION}, ${build.name} build (${localvocal.mb(build.size)} download), from\n  ${build.url}`);
+  console.log('It is free software under the GPL. Windows will ask for an administrator.');
+  if (choice !== 'yes') {
+    if (!process.stdin.isTTY) fail(`Run this again with --install yes to install it.\n${byHand}`);
+    const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+    const answer = await rl.question('\nInstall it now? (y/n): ').finally(() => rl.close());
+    if (!/^y(es)?$/i.test(answer.trim())) fail(`LocalVocal was not installed, and nothing was changed.\n${byHand}`);
+  }
+  let shown = -1;
+  const progress = (done, size) => {
+    const percent = Math.floor((done / size) * 10) * 10;
+    if (percent === shown) return;
+    shown = percent;
+    console.log(percent < 100 ? `  Downloading: ${percent}%` : '  Downloaded. Installing; look for the Windows administrator question.');
+  };
+  try {
+    await localvocal.install(obsDir, build, { progress, stillClosed: () => !obsIsRunning() });
+  } catch (e) {
+    fail(`LocalVocal could not be installed: ${e.cause?.message || e.message}.\nYour scenes were not changed. ${byHand}`);
+  }
+  console.log('LocalVocal installed.\n');
+}
+
 async function askScenes(scenes) {
   if (!process.stdin.isTTY) fail('Say which scenes show subtitles, for example: --scenes "Sermon,Worship"');
   console.log('\nWhich scenes should show subtitles? (* = showing them now)\n');
@@ -383,11 +452,14 @@ async function main() {
       list: { type: 'boolean' },
       audio: { type: 'string' },
       model: { type: 'string' },
+      pace: { type: 'string' },
       gpu: { type: 'string' },
       prompt: { type: 'string' },
       'caption-file': { type: 'string' },
       collection: { type: 'string' },
       'caption-while-muted': { type: 'boolean' },
+      install: { type: 'string' },
+      'obs-dir': { type: 'string' },
       'config-dir': { type: 'string' },
       help: { type: 'boolean', short: 'h' },
     },
@@ -398,7 +470,13 @@ async function main() {
     fail('--model must be base, small, turbo, or a full LocalVocal model name such as "Whisper Medium English (1.5Gb)".');
   }
 
+  if (args.pace !== undefined && !Object.hasOwn(PACES, args.pace)) fail('--pace must be steady or fast.');
+  if (args.install !== undefined && !['yes', 'no'].includes(args.install)) fail('--install must be yes or no.');
+
   const configDir = path.resolve(args['config-dir'] || PLATFORM.config());
+  const obsDir = process.platform === 'win32' ? localvocal.findObs(configDir, args['obs-dir']) : null;
+  if (args['obs-dir'] && process.platform === 'win32' && !obsDir) fail(`OBS is not in ${args['obs-dir']}.`);
+  const cards = localvocal.nvidiaCards();
   const collection = findCollection(configDir, args.collection);
   const { data } = collection;
   const scenes = scenesOf(data);
@@ -408,6 +486,10 @@ async function main() {
     const input = GLOBAL_KEYS.map((k) => data[k]).find((s) => s && hasCaptionFilter(s));
     console.log(`Captioned audio input: ${input ? input.name : 'not set up'}`);
     scenes.forEach((s) => console.log(`  [${showsCaptions(s) ? 'subtitles' : '         '}] ${s.name}`));
+    if (process.platform === 'win32') {
+      console.log(`LocalVocal plugin: ${!obsDir ? 'unknown (OBS program folder not found; use --obs-dir)' : localvocal.isInstalled(obsDir) ? 'installed' : 'NOT INSTALLED'}`);
+    }
+    cards.forEach((c) => console.log(`Graphics memory: ${c.name}, ${localvocal.gb(c.total)}, ${localvocal.gb(c.free)} free now`));
     const gpus = findGpus(configDir);
     console.log(`Graphics devices: ${gpus ? gpus.length || 'none' : 'not known until OBS has been opened with captions set up'}`);
     (gpus || []).forEach((g, i) => console.log(`  --gpu ${i}   ${g}`));
@@ -427,15 +509,29 @@ async function main() {
     );
   }
 
-  const gpu = args.gpu === undefined ? undefined : chooseGpu(args.gpu, findGpus(configDir));
+  const gpus = findGpus(configDir);
+  const gpu = args.gpu === undefined ? undefined : chooseGpu(args.gpu, gpus);
   const chosen = args.scenes === undefined ? await askScenes(scenes) : checkScenes(args.scenes, scenes);
   const input = chooseInput(data, args.audio);
-  const filter = addFilter(input, { captionFile, model: args.model, gpu, prompt: args.prompt, whileMuted: args['caption-while-muted'] });
+  const filter = addFilter(input, { captionFile, model: args.model, pace: args.pace, gpu, prompt: args.prompt, whileMuted: args['caption-while-muted'] });
+  // Use the NVIDIA card unless a device was already chosen or the model is too big for it.
+  if (filter.settings.backend_device === undefined && gpus?.some((g) => /^CUDA|NVIDIA/i.test(g))) {
+    const auto = chooseGpu('auto', gpus);
+    if (!localvocal.checkMemory(filter.settings.whisper_model_path, gpus[auto], cards)?.fatal) filter.settings.backend_device = auto;
+  }
+  const device = filter.settings.backend_device ?? -1;
+  const memory = localvocal.checkMemory(filter.settings.whisper_model_path, device < 0 ? null : gpus?.[device] || '', cards);
+  if (memory?.fatal) fail(memory.message);
   placeCaptions(data, ensureCaptionSource(data), chosen);
   addScript(data, captionFile);
 
+  await ensureLocalVocal(obsDir, cards, args.install);
+
   fs.mkdirSync(path.dirname(captionFile), { recursive: true });
-  if (obsIsRunning()) fail('OBS was opened in the meantime. Close it, then run this again.');
+  // Installing can take minutes, enough to open OBS and close it again.
+  if (obsIsRunning() || fs.readFileSync(collection.file, 'utf8') !== collection.raw) {
+    fail('OBS was opened in the meantime. Close it, then run this again.');
+  }
   const changed = JSON.stringify(data) !== JSON.stringify(JSON.parse(collection.raw));
   const backup = changed ? save(collection.file, collection.raw, data) : null;
   forgetUncleanShutdown(configDir);
@@ -443,12 +539,16 @@ async function main() {
   const muted = input.muted && !filter.settings.process_while_muted;
   console.log(`Captions listen to:    ${input.name}${muted ? '  (MUTED in OBS: unmute it or there will be no captions)' : ''}`);
   console.log(`Speech model:          ${filter.settings.whisper_model_path}`);
-  const device = filter.settings.backend_device ?? -1;
+  console.log(`Pace:                  ${(filter.settings.partial_group ?? true) ? 'fast (guesses while speaking, then corrections)' : 'steady (new words every few seconds)'}`);
   console.log(`Runs on:               ${device < 0 ? 'CPU' : `graphics device ${device}`}`);
+  if (memory) console.log(`Graphics memory:       ${device < 0 ? 'This model is too big for --gpu auto. ' : 'MIGHT NOT FIT. '}${memory.message}`);
   console.log(`Caption file:          ${captionFile}`);
   console.log(`Subtitles shown in:    ${chosen.join(', ')}`);
   console.log(backup ? `Backup of old scenes:  ${backup}` : 'Already set up this way; nothing changed.');
   console.log('\nDone. Open OBS and speak: captions start by themselves.');
+  if (!gpus && cards.length && filter.settings.backend_device === undefined) {
+    console.log('To use the graphics card: open OBS once, close it, then run this again.');
+  }
 }
 
 main().catch((e) => {

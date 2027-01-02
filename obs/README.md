@@ -12,7 +12,9 @@ Anything the microphone hears while OBS is open goes to people's phones, includi
 
 ## Set up a computer (once)
 
-You need [OBS Studio](https://obsproject.com), [Node.js](https://nodejs.org) 18.3 or newer, and [LocalVocal](https://github.com/royshil/obs-localvocal/releases). On a PC with an NVIDIA card, install the LocalVocal download with `nvidia` in its name and the latest NVIDIA driver. Otherwise use `generic`.
+You need [OBS Studio](https://obsproject.com) and [Node.js](https://nodejs.org) 18.3 or newer. With an NVIDIA card, also install the latest NVIDIA driver.
+
+On Windows, setup installs [LocalVocal](https://github.com/royshil/obs-localvocal/releases) 0.6.2 if OBS does not have it: the `nvidia` build (605 MB) if it finds an NVIDIA card, otherwise `generic` (100 MB). It asks first, checks the download against its published checksum, and Windows asks for an administrator. It never updates a LocalVocal you already have. On macOS and Linux, install LocalVocal yourself.
 
 1. Open OBS once, finish its first-time questions, and create your scenes. Then **close OBS**.
 2. Open a terminal in this project's folder and run:
@@ -21,18 +23,14 @@ You need [OBS Studio](https://obsproject.com), [Node.js](https://nodejs.org) 18.
    node obs/setup.js
    ```
 
-3. Type the numbers of the scenes that should show subtitles.
+3. Type the numbers of the scenes that should show subtitles, and answer `y` if setup offers to install LocalVocal.
 4. Open OBS. The first time, LocalVocal downloads its speech model, which needs internet.
 
-**With an NVIDIA card**, there is one more step, because LocalVocal uses the processor unless told otherwise. After step 4, close OBS and run this, with your own scene names:
+**With an NVIDIA card**, there is one more step, because LocalVocal only lists the card once OBS has been opened with it. After step 4, close OBS and run `node obs/setup.js` again.
 
-```
-node obs/setup.js --scenes "Sermon,Welcome" --gpu auto
-```
+Setup prints which graphics device it chose, and keeps a device you chose before. It uses NVIDIA's CUDA if LocalVocal finds it, and otherwise the same card through Vulkan, which needs nothing extra.
 
-Setup prints which graphics device it chose. `auto` uses NVIDIA's CUDA if LocalVocal finds it, and otherwise the same card through Vulkan, which needs nothing extra.
-
-**To use CUDA** when `node obs/setup.js --list` shows only Vulkan: close OBS, then copy `cudart64_12.dll`, `cublas64_12.dll` and `cublasLt64_12.dll` from `obs-plugins\64bit` to `bin\64bit` in the OBS program folder (usually `C:\Program Files\obs-studio`; Windows asks for an administrator). Open and close OBS once, then run the `--gpu auto` command again. This worked with a portable OBS 33.1.0 and LocalVocal 0.6.2. After updating or reinstalling OBS or LocalVocal, check `--list` again.
+**To use CUDA** when `node obs/setup.js --list` shows only Vulkan: close OBS, then copy `cudart64_12.dll`, `cublas64_12.dll` and `cublasLt64_12.dll` from `obs-plugins\64bit` to `bin\64bit` in the OBS program folder (usually `C:\Program Files\obs-studio`; Windows asks for an administrator). Open and close OBS once, then run `node obs/setup.js --gpu auto`. This worked with a portable OBS 33.1.0 and LocalVocal 0.6.2. After updating or reinstalling OBS or LocalVocal, check `--list` again.
 
 ### Which speech model
 
@@ -43,6 +41,8 @@ On a computer with an NVIDIA card, try `--model turbo` first, then `small`, then
 | `turbo` | 1.6 GB | about 2.3 GB | 3.5% |
 | `small` | 465 MB | about 1.2 GB | 4.3% |
 | `base` | 141 MB | about 0.6 GB | not tested on the same audio |
+
+Setup compares the model with the NVIDIA card's memory. It refuses to put a model on a card that is too small for it, and warns when the free memory is tight, keeping 0.5 GB aside for OBS (an estimate). Close other programs that use the graphics card first. Models outside this table are not checked.
 
 These are from an RTX 4070 Ti with CUDA, where all three kept up; a slower card may not. Turbo and Small each captioned 40 minutes from five sermons, once. YouTube's captions are made by a machine too, and results change from run to run, so treat small differences as no difference.
 
@@ -66,17 +66,27 @@ You can move, resize and restyle the subtitles in OBS. Setup will not change the
 |---|---|
 | `node obs/setup.js --list` | Shows the current setup and graphics devices; changes nothing |
 | `--model turbo`, `--model small` | More accurate than the standard `base` model, but need a faster computer |
+| `--pace steady`, `--pace fast` | How captions appear; see below |
 | `--gpu auto`, `--gpu cpu`, `--gpu 0` | Where speech recognition runs |
 | `--prompt "Yahweh, Habakkuk"` | Names and terms to expect. Best left out: in tests, general lists did not help with names, and sometimes added words nobody said or got stuck repeating a phrase. `--prompt ""` removes one |
+| `--install yes`, `--install no` | Installs a missing LocalVocal without asking, or skips that check |
+| `--obs-dir PATH` | The OBS program folder, if setup cannot find it |
 | `--audio "Mic 2"` | Which microphone, if OBS has several |
 | `--caption-file PATH` | Where captions are saved; give the web server the same path in `CAPTION_FILE` |
 | `--caption-while-muted` | Keeps captioning a muted microphone |
 
 If you run setup with options, name the scenes too, or it will ask.
 
+### How captions appear
+
+- **steady** (the default) adds the new words every 3 seconds and keeps two lines on screen. Words at a 3-second cut are sometimes misheard, because the cut can fall inside a word.
+- **fast** (LocalVocal's own settings) shows guesses while a sentence is being spoken and then corrects them, so the text changes a lot.
+
+Setup keeps pace settings you changed in OBS unless you give `--pace`. To adjust the 3 seconds, open the LocalVocal filter in OBS and change **Segment duration**: longer gives fewer misheard words but later captions. Setup also hides notes such as `[BLANK_AUDIO]` that the speech model writes in silence.
+
 ## If something is wrong
 
-- **No captions anywhere:** check the mute button first. Then open **Tools > Scripts** and check that `captions-heartbeat.lua` is listed.
+- **No captions anywhere:** check the mute button first. Then run `node obs/setup.js --list`: if it says LocalVocal is `NOT INSTALLED`, close OBS and run setup again. Then open **Tools > Scripts** and check that `captions-heartbeat.lua` is listed.
 - **OBS was started in Safe Mode:** captions are off. Close OBS and open it normally.
 - **Captions fall further and further behind:** the computer is too slow for the model. Use `--gpu auto`, or a lighter model (`small`, then `base`).
 - **Setup says LocalVocal is already on another source:** remove that LocalVocal filter in OBS. A filter on a microphone inside one scene stops when you leave the scene.

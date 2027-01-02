@@ -5,7 +5,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node --test test/server/server.test.js test/server/service.test.js test/sermon/sermon.test.js",
+    "test": "node --test test/obs/localvocal.test.js test/obs/setup.test.js test/server/server.test.js test/server/service.test.js test/sermon/sermon.test.js",
     "service:install": "node service/cli.js install",
     "service:uninstall": "node service/cli.js uninstall",
     "service:status": "node service/cli.js status"
